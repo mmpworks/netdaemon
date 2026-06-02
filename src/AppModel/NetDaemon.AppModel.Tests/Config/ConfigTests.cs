@@ -53,6 +53,58 @@ public class ConfigTests
         Assert.Throws<InvalidDataException>(() => configurationBuilder.Build());
     }
 
+    // Regression: a YAML file whose ROOT is a sequence (Home Assistant !include
+    // targets like automations.yaml hold "[]") must not crash config-build. The
+    // parser previously cast the root unconditionally to YamlMappingNode and threw
+    // InvalidCastException at host-config time, before the log pipeline could emit.
+    // A non-mapping root carries no key/value config, so it must contribute no data.
+    [Fact]
+    public void TestSequenceRootedYamlContributesNoDataInsteadOfThrowing()
+    {
+        // ARRANGE
+        var yamlPath = Path.Combine(Path.GetTempPath(), $"nd-seq-root-{Guid.NewGuid():N}.yaml");
+        File.WriteAllText(yamlPath, "[]");
+        try
+        {
+            var configurationBuilder = new ConfigurationBuilder() as IConfigurationBuilder;
+            configurationBuilder.AddYamlFile(yamlPath, false, false);
+
+            // ACT
+            var root = configurationBuilder.Build();
+
+            // CHECK
+            root.AsEnumerable().Should().BeEmpty();
+        }
+        finally
+        {
+            File.Delete(yamlPath);
+        }
+    }
+
+    // Regression: an empty YAML file (no documents) likewise contributes no data.
+    [Fact]
+    public void TestEmptyYamlContributesNoDataInsteadOfThrowing()
+    {
+        // ARRANGE
+        var yamlPath = Path.Combine(Path.GetTempPath(), $"nd-empty-{Guid.NewGuid():N}.yaml");
+        File.WriteAllText(yamlPath, string.Empty);
+        try
+        {
+            var configurationBuilder = new ConfigurationBuilder() as IConfigurationBuilder;
+            configurationBuilder.AddYamlFile(yamlPath, false, false);
+
+            // ACT
+            var root = configurationBuilder.Build();
+
+            // CHECK
+            root.AsEnumerable().Should().BeEmpty();
+        }
+        finally
+        {
+            File.Delete(yamlPath);
+        }
+    }
+
     [Fact]
     public void TestAppGetCorrectJsonConfigInjected()
     {

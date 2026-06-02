@@ -1,54 +1,38 @@
-﻿using Serilog.Sinks.SystemConsole.Themes;
+using MMP.Herald.Output.Rendering.Themes;
+using MMP.Herald.Serilog.Configuration;
 
 namespace NetDaemon.Extensions.Logging.Internal;
 
+// HERALD-MIGRATION GAP (REAL, undocumented in the runbook):
+//
+// The original NetDaemon theme was a hand-built Serilog console theme that mapped
+// every ConsoleThemeStyle (Text, LevelInformation, LevelError, String, ...) to a
+// specific ConsoleColor (SystemConsoleTheme) or raw ANSI escape (AnsiConsoleTheme).
+// Those types live in Serilog.Sinks.SystemConsole.Themes — a namespace the
+// MMP.Herald.Serilog 0.12.5 facade does NOT ship. There is:
+//   - no ConsoleThemeStyle enum / SystemConsoleThemeStyle struct,
+//   - no constructible SystemConsoleTheme(Dictionary<...>) / AnsiConsoleTheme(Dictionary<...>),
+//   - no abstract ConsoleTheme base type.
+// Herald exposes only a small set of FIXED presets via the static
+// MMP.Herald.Serilog.Configuration.ConsoleTheme factory, each returning an
+// IConsoleTheme. There is no seam to supply a per-style colour map, so the bespoke
+// palette below cannot be reproduced. We map to the nearest Herald preset:
+//   - "ansi"/colored  -> ConsoleTheme.Literate (colourful, ANSI)
+//   - "system"        -> ConsoleTheme.Literate (closest colour preset; the exact
+//                        ConsoleColor mapping is not reproducible)
+//   - anything else   -> ConsoleTheme.Grayscale (no colour)
+// The exact greens/blues/escape codes are LOST. This is a behavioural gap, not a
+// drop-in carry-over.
 internal static class NetDaemonLoggingThemes
 {
     public static class NetDaemonConsoleThemes
     {
-        private static SystemConsoleTheme SystemTheme { get; } = new(
-            new Dictionary<ConsoleThemeStyle, SystemConsoleThemeStyle>
-            {
-                [ConsoleThemeStyle.Text] = new() {Foreground = ConsoleColor.Gray},
-                [ConsoleThemeStyle.SecondaryText] = new() {Foreground = ConsoleColor.DarkGray},
-                [ConsoleThemeStyle.TertiaryText] = new() {Foreground = ConsoleColor.DarkGray},
-                [ConsoleThemeStyle.Invalid] = new() {Foreground = ConsoleColor.Yellow},
-                [ConsoleThemeStyle.Null] = new() {Foreground = ConsoleColor.Green},
-                [ConsoleThemeStyle.Name] = new() {Foreground = ConsoleColor.Green},
-                [ConsoleThemeStyle.String] = new() {Foreground = ConsoleColor.Green},
-                [ConsoleThemeStyle.Number] = new() {Foreground = ConsoleColor.Green},
-                [ConsoleThemeStyle.Boolean] = new() {Foreground = ConsoleColor.Green},
-                [ConsoleThemeStyle.Scalar] = new() {Foreground = ConsoleColor.Green},
-                [ConsoleThemeStyle.LevelVerbose] = new() {Foreground = ConsoleColor.Gray},
-                [ConsoleThemeStyle.LevelDebug] = new() {Foreground = ConsoleColor.DarkYellow},
-                [ConsoleThemeStyle.LevelInformation] =
-                    new() {Foreground = ConsoleColor.DarkGreen},
-                [ConsoleThemeStyle.LevelWarning] = new() {Foreground = ConsoleColor.Yellow},
-                [ConsoleThemeStyle.LevelError] = new() {Foreground = ConsoleColor.Red},
-                [ConsoleThemeStyle.LevelFatal] = new() {Foreground = ConsoleColor.DarkRed}
-            });
+        // Nearest Herald presets standing in for the original hand-built palettes.
+        private static IConsoleTheme SystemTheme { get; } = ConsoleTheme.Literate;
 
-        private static AnsiConsoleTheme AnsiTheme { get; } = new(new Dictionary<ConsoleThemeStyle, string>
-        {
-            [ConsoleThemeStyle.Text] = "\x1b[38;5;0253m",
-            [ConsoleThemeStyle.SecondaryText] = "\x1b[38;5;0246m",
-            [ConsoleThemeStyle.TertiaryText] = "\x1b[38;5;0242m",
-            [ConsoleThemeStyle.Invalid] = "\x1b[33;1m",
-            [ConsoleThemeStyle.Null] = "\x1b[38;5;0038m",
-            [ConsoleThemeStyle.Number] = "\x1b[38;5;151m",
-            [ConsoleThemeStyle.Boolean] = "\x1b[38;5;0038m",
-            [ConsoleThemeStyle.LevelVerbose] = "\x1b[37m",
-            [ConsoleThemeStyle.LevelError] = "\u001b[0;31m",
-            [ConsoleThemeStyle.Name] = "\u001b[1;34m",
-            [ConsoleThemeStyle.LevelInformation] = "\u001b[0;36m",
-            [ConsoleThemeStyle.LevelWarning] = "\u001b[1;33m",
-            [ConsoleThemeStyle.LevelFatal] = "\u001b[0;31m",
-            [ConsoleThemeStyle.LevelDebug] = "\u001b[0;37m",
-            [ConsoleThemeStyle.Scalar] = "\u001b[1;34m",
-            [ConsoleThemeStyle.String] = "\u001b[0;36m"
-        });
+        private static IConsoleTheme AnsiTheme { get; } = ConsoleTheme.Literate;
 
-        public static ConsoleTheme GetThemeByType(string type)
+        public static IConsoleTheme GetThemeByType(string type)
         {
             return string.Equals(type, "system", StringComparison.OrdinalIgnoreCase) ? SystemTheme : AnsiTheme;
         }

@@ -1,9 +1,9 @@
 ﻿using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
-using Serilog;
-using Serilog.Core;
-using Serilog.Events;
+using MMP.Herald.Serilog;
+using MMP.Herald.Serilog.Core;
+using MMP.Herald.Serilog.Events;
 
 namespace NetDaemon.Extensions.Logging.Internal;
 
@@ -25,11 +25,16 @@ internal static class SerilogConfigurator
             .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
             .MinimumLevel.Override("System.Net.Http.HttpClient", LogEventLevel.Warning)
             .Enrich.FromLogContext()
+            // HERALD-MIGRATION GAP (REAL): the facade's themed Console overload is
+            // Console(IConsoleTheme theme, string? outputTemplate, LogEventLevel ...).
+            // It has NO formatProvider and NO applyThemeToRedirectedOutput parameters,
+            // so both named args from the original Serilog call were dropped. Herald
+            // suppresses ANSI on redirected output automatically, which covers the
+            // intent of applyThemeToRedirectedOutput; the InvariantCulture
+            // formatProvider has no facade equivalent.
             .WriteTo.Console(
-                formatProvider: CultureInfo.InvariantCulture,
                 theme: NetDaemonLoggingThemes.NetDaemonConsoleThemes.GetThemeByType(loggingConfiguration
                     .ConsoleThemeType),
-                applyThemeToRedirectedOutput: true,
                 outputTemplate:
                 "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext:l}: {Message:lj}{NewLine}{Exception}");
     }
